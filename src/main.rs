@@ -3,6 +3,7 @@
 mod config;
 mod hid;
 mod sensors;
+mod theme;
 mod ui;
 mod worker;
 
@@ -66,11 +67,12 @@ fn run_probe() {
     let _ = writeln!(&mut report, "gpu_mhz = {}", m.gpu_mhz);
     let _ = writeln!(&mut report, "gpu_vram_mhz = {}", m.gpu_vram_mhz);
     let _ = writeln!(&mut report, "gpu_power_w = {}", m.gpu_power_w);
-    let _ = writeln!(&mut report, "gpu_vram_gb = {} / {} GB", m.gpu_vram_used_gb, m.gpu_vram_total_gb);
+    let _ = writeln!(&mut report, "gpu_vram_gb = {} / {} GB ({}%)", m.gpu_vram_used_gb, m.gpu_vram_total_gb, m.gpu_vram_pct);
     let _ = writeln!(&mut report, "ram_mhz = {}", m.ram_mhz);
     let _ = writeln!(&mut report, "ram_load_pct = {}", m.ram_load_pct);
-    let _ = writeln!(&mut report, "ram_used_gb = {} / {} GB ({} MB)", m.ram_used_gb, m.ram_total_gb, m.ram_used_mb);
+    let _ = writeln!(&mut report, "ram_used_gb = {} / {} GB ({} MB, {} GB free)", m.ram_used_gb, m.ram_total_gb, m.ram_used_mb, m.ram_free_gb);
     let _ = writeln!(&mut report, "net_down_mbps = {}, net_up_mbps = {}", m.net_down_mbps, m.net_up_mbps);
+    let _ = writeln!(&mut report, "clock_hhmm = {:04}, uptime_mins = {}, uptime_hours = {}", m.clock_hhmm, m.uptime_mins, m.uptime_hours);
     let _ = writeln!(&mut report, "--- HID Write ---");
     let _ = writeln!(&mut report, "hid_found = {hid_found}");
     let _ = writeln!(&mut report, "hid_write_ok = {hid_write_ok}");

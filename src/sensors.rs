@@ -2,12 +2,12 @@ use std::ffi::{c_void, CStr};
 use std::mem::{size_of, zeroed};
 use std::ptr::null_mut;
 use std::time::Instant;
-use windows_sys::Win32::Foundation::{FILETIME, HANDLE};
+use windows_sys::Win32::Foundation::{FILETIME, HANDLE, SYSTEMTIME};
 use windows_sys::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2};
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::System::SystemInformation::{
-    GetSystemFirmwareTable, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    GetLocalTime, GetSystemFirmwareTable, GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX,
 };
 use windows_sys::Win32::System::Threading::GetSystemTimes;
 
@@ -22,6 +22,8 @@ fn load_intel_msr_blob() -> Result<Vec<u8>, String> {
 pub struct SensorMetrics {
     pub cpu_name: String,
     pub gpu_name: String,
+    pub cpu_status: String,
+    pub gpu_status: String,
     pub pawnio_ok: bool,
     pub gpu_ok: bool,
     pub cpu_temp_c: i32,
@@ -37,13 +39,18 @@ pub struct SensorMetrics {
     pub gpu_power_w: i32,
     pub gpu_vram_used_gb: i32,
     pub gpu_vram_total_gb: i32,
+    pub gpu_vram_pct: i32,
     pub ram_mhz: i32,
     pub ram_load_pct: i32,
     pub ram_used_gb: i32,
+    pub ram_free_gb: i32,
     pub ram_used_mb: i32,
     pub ram_total_gb: i32,
     pub net_down_mbps: i32,
     pub net_up_mbps: i32,
+    pub uptime_mins: i32,
+    pub uptime_hours: i32,
+    pub clock_hhmm: i32,
 }
 
 #[derive(Debug, Clone)]
@@ -493,7 +500,7 @@ impl NvmlReader {
         }
     }
 
-    fn sample(&self) -> (i32, i32, i32, i32, i32, i32) {
+    fn sample(&self) -> (i32, i32, i32, i32, i32, i32, i32) {
         unsafe {
             let mut core_t = 0u32;
             (self.get_temp)(self.dev, 0, &mut core_t);
@@ -513,6 +520,11 @@ impl NvmlReader {
             let mut mem = NvmlMemory::default();
             (self.get_mem)(self.dev, &mut mem);
             let vram_used_gb = ((mem.used as f64) / (1024.0 * 1024.0 * 1024.0)).round() as i32;
+            let vram_pct = if mem.total > 0 {
+                (((mem.used as f64) / (mem.total as f64)) * 100.0).round().clamp(0.0, 100.0) as i32
+            } else {
+                0
+            };
 
             (
                 core_t as i32,
@@ -521,6 +533,7 @@ impl NvmlReader {
                 mem_clk as i32,
                 (power_mw as f64 / 1000.0).round() as i32,
                 vram_used_gb,
+                vram_pct,
             )
         }
     }
@@ -836,12 +849,32 @@ impl SensorHub {
         let mut m = SensorMetrics {
             cpu_name: self.cpu_name.clone(),
             gpu_name: self.gpu_name.clone(),
+            cpu_status: if self.intel_cpu.is_some() {
+                "PawnIO Intel MSR OK".into()
+            } else {
+                "Needs Admin + PawnIO + IntelMSR.bin".into()
+            },
+            gpu_status: match (self.nvml.is_some(), self.nvapi.is_some()) {
+                (true, true) => "NVML + NVAPI OK".into(),
+                (true, false) => "NVML Only (No HotSpot/VRAM)".into(),
+                _ => "NVIDIA GPU not found".into(),
+            },
             pawnio_ok: self.intel_cpu.is_some(),
             gpu_ok: self.nvml.is_some(),
             gpu_vram_total_gb: self.gpu_vram_total_gb,
             ram_mhz: self.ram_mhz,
             ..Default::default()
         };
+
+        // Clock & System Uptime
+        unsafe {
+            let mut st: SYSTEMTIME = zeroed();
+            GetLocalTime(&mut st);
+            m.clock_hhmm = (st.wHour as i32) * 100 + (st.wMinute as i32);
+            let mins = (GetTickCount64() / 60_000) as i32;
+            m.uptime_mins = mins.clamp(0, 9999);
+            m.uptime_hours = (mins / 60).clamp(0, 99);
+        }
 
         // Memory usage
         unsafe {
@@ -852,6 +885,7 @@ impl SensorHub {
                 let used_bytes = mem.ullTotalPhys.saturating_sub(mem.ullAvailPhys);
                 m.ram_used_mb = (used_bytes / (1024 * 1024)) as i32;
                 m.ram_used_gb = ((used_bytes as f64) / (1024.0 * 1024.0 * 1024.0)).round() as i32;
+                m.ram_free_gb = ((mem.ullAvailPhys as f64) / (1024.0 * 1024.0 * 1024.0)).round() as i32;
                 m.ram_total_gb = ((mem.ullTotalPhys as f64) / (1024.0 * 1024.0 * 1024.0)).round() as i32;
             }
         }
@@ -898,13 +932,14 @@ impl SensorHub {
 
         // NVIDIA NVML
         if let Some(nvml) = self.nvml.as_ref() {
-            let (temp, util, gclk, mclk, pwr, vram_gb) = nvml.sample();
+            let (temp, util, gclk, mclk, pwr, vram_gb, vram_pct) = nvml.sample();
             m.gpu_temp_c = temp;
             m.gpu_load_pct = util;
             m.gpu_mhz = gclk;
             m.gpu_vram_mhz = mclk;
             m.gpu_power_w = pwr;
             m.gpu_vram_used_gb = vram_gb;
+            m.gpu_vram_pct = vram_pct;
         }
 
         // NVIDIA NVAPI (Hot Spot + GDDR6X VRAM Junction)

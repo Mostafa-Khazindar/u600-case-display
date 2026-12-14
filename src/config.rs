@@ -1,3 +1,4 @@
+use crate::theme::AppTheme;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -9,14 +10,20 @@ pub enum TwoDigitSource {
     GpuCoreTemp,
     GpuVramTemp,
     GpuHotSpotTemp,
+    GpuMaxTemp,
     CpuUsagePct,
     GpuUsagePct,
+    GpuVramPct,
     RamUsagePct,
     RamUsedGb,
+    RamFreeGb,
     GpuVramUsedGb,
     CpuPowerW,
     NetDownMbps,
+    NetUpMbps,
+    UptimeHours,
     AutoCycleTemps,
+    AutoCycleGpu,
     AutoCycleUsage,
     Custom,
     #[serde(other)]
@@ -29,14 +36,20 @@ impl TwoDigitSource {
         TwoDigitSource::GpuCoreTemp,
         TwoDigitSource::GpuVramTemp,
         TwoDigitSource::GpuHotSpotTemp,
+        TwoDigitSource::GpuMaxTemp,
         TwoDigitSource::CpuUsagePct,
         TwoDigitSource::GpuUsagePct,
+        TwoDigitSource::GpuVramPct,
         TwoDigitSource::RamUsagePct,
         TwoDigitSource::RamUsedGb,
+        TwoDigitSource::RamFreeGb,
         TwoDigitSource::GpuVramUsedGb,
         TwoDigitSource::CpuPowerW,
         TwoDigitSource::NetDownMbps,
+        TwoDigitSource::NetUpMbps,
+        TwoDigitSource::UptimeHours,
         TwoDigitSource::AutoCycleTemps,
+        TwoDigitSource::AutoCycleGpu,
         TwoDigitSource::AutoCycleUsage,
         TwoDigitSource::Custom,
         TwoDigitSource::Off,
@@ -48,15 +61,21 @@ impl TwoDigitSource {
             Self::GpuCoreTemp => "GPU Core Temp (\u{00B0}C)",
             Self::GpuVramTemp => "GPU VRAM Junction Temp (\u{00B0}C)",
             Self::GpuHotSpotTemp => "GPU Hot Spot Temp (\u{00B0}C)",
+            Self::GpuMaxTemp => "GPU Max Temp (Core / VRAM / Hot)",
             Self::CpuUsagePct => "CPU Usage (%)",
             Self::GpuUsagePct => "GPU Usage (%)",
+            Self::GpuVramPct => "GPU VRAM Usage (%)",
             Self::RamUsagePct => "RAM Usage (%)",
             Self::RamUsedGb => "RAM Used (GB)",
+            Self::RamFreeGb => "RAM Free (GB)",
             Self::GpuVramUsedGb => "GPU VRAM Used (GB)",
             Self::CpuPowerW => "CPU Power (W)",
             Self::NetDownMbps => "Net Download (Mbps)",
-            Self::AutoCycleTemps => "Auto-Cycle: GPU / VRAM / CPU (4s)",
-            Self::AutoCycleUsage => "Auto-Cycle: CPU% / GPU% / RAM% (4s)",
+            Self::NetUpMbps => "Net Upload (Mbps)",
+            Self::UptimeHours => "System Uptime (Hours)",
+            Self::AutoCycleTemps => "Auto-Cycle: GPU / VRAM / CPU",
+            Self::AutoCycleGpu => "Auto-Cycle: GPU Core / VRAM / Hot",
+            Self::AutoCycleUsage => "Auto-Cycle: CPU% / GPU% / RAM%",
             Self::Custom => "Custom Number (0-99)",
             Self::Off => "Off (00)",
         }
@@ -68,14 +87,20 @@ impl TwoDigitSource {
             Self::GpuCoreTemp => "GPU CORE",
             Self::GpuVramTemp => "VRAM TEMP",
             Self::GpuHotSpotTemp => "HOT SPOT",
+            Self::GpuMaxTemp => "GPU MAX",
             Self::CpuUsagePct => "CPU LOAD %",
             Self::GpuUsagePct => "GPU LOAD %",
+            Self::GpuVramPct => "VRAM %",
             Self::RamUsagePct => "RAM USED %",
-            Self::RamUsedGb => "RAM GB",
+            Self::RamUsedGb => "RAM USED",
+            Self::RamFreeGb => "RAM FREE",
             Self::GpuVramUsedGb => "VRAM GB",
             Self::CpuPowerW => "CPU WATTS",
-            Self::NetDownMbps => "NET MBPS",
+            Self::NetDownMbps => "NET DOWN",
+            Self::NetUpMbps => "NET UP",
+            Self::UptimeHours => "UPTIME HR",
             Self::AutoCycleTemps => "CYCLE TEMP",
+            Self::AutoCycleGpu => "CYCLE GPU",
             Self::AutoCycleUsage => "CYCLE %",
             Self::Custom => "CUSTOM",
             Self::Off => "OFF",
@@ -89,7 +114,9 @@ impl TwoDigitSource {
                 | Self::GpuCoreTemp
                 | Self::GpuVramTemp
                 | Self::GpuHotSpotTemp
+                | Self::GpuMaxTemp
                 | Self::AutoCycleTemps
+                | Self::AutoCycleGpu
         )
     }
 
@@ -113,6 +140,9 @@ pub enum FourDigitSource {
     CpuPowerW,
     RamUsedMb,
     NetDownMbps,
+    NetUpMbps,
+    ClockTime,
+    UptimeMins,
     AutoCycleClocks,
     Custom,
     #[serde(other)]
@@ -129,6 +159,9 @@ impl FourDigitSource {
         FourDigitSource::CpuPowerW,
         FourDigitSource::RamUsedMb,
         FourDigitSource::NetDownMbps,
+        FourDigitSource::NetUpMbps,
+        FourDigitSource::ClockTime,
+        FourDigitSource::UptimeMins,
         FourDigitSource::AutoCycleClocks,
         FourDigitSource::Custom,
         FourDigitSource::Off,
@@ -144,7 +177,10 @@ impl FourDigitSource {
             Self::CpuPowerW => "CPU Power (W)",
             Self::RamUsedMb => "RAM Used (MB)",
             Self::NetDownMbps => "Net Download (Mbps)",
-            Self::AutoCycleClocks => "Auto-Cycle: RAM / CPU MHz / GPU W (4s)",
+            Self::NetUpMbps => "Net Upload (Mbps)",
+            Self::ClockTime => "System Clock (24h HHMM)",
+            Self::UptimeMins => "System Uptime (Minutes)",
+            Self::AutoCycleClocks => "Auto-Cycle: RAM / CPU MHz / GPU W",
             Self::Custom => "Custom Number (0-9999)",
             Self::Off => "Off (0000)",
         }
@@ -159,7 +195,10 @@ impl FourDigitSource {
             Self::GpuPowerW => "GPU WATTS",
             Self::CpuPowerW => "CPU WATTS",
             Self::RamUsedMb => "RAM MB",
-            Self::NetDownMbps => "NET MBPS",
+            Self::NetDownMbps => "NET DOWN",
+            Self::NetUpMbps => "NET UP",
+            Self::ClockTime => "24H CLOCK",
+            Self::UptimeMins => "UPTIME MIN",
             Self::AutoCycleClocks => "CYCLE CLK",
             Self::Custom => "CUSTOM",
             Self::Off => "OFF",
@@ -175,6 +214,10 @@ impl FourDigitSource {
     }
 }
 
+pub const REFRESH_CHOICES_MS: &[u32] = &[500, 1000, 2000];
+pub const CYCLE_CHOICES_SECS: &[u32] = &[2, 4, 6, 10];
+pub const ALERT_CHOICES_C: &[u8] = &[0, 75, 80, 85, 90, 95];
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DisplaySettings {
@@ -186,6 +229,10 @@ pub struct DisplaySettings {
     pub custom_bottom_right: u8,
     pub fahrenheit: bool,
     pub display_enabled: bool,
+    pub theme: AppTheme,
+    pub refresh_ms: u32,
+    pub cycle_secs: u32,
+    pub alert_temp_c: u8,
     pub header_byte: u8,
     pub byte5: u8,
     pub byte8: u8,
@@ -206,6 +253,10 @@ impl Default for DisplaySettings {
             custom_bottom_right: 88,
             fahrenheit: false,
             display_enabled: true,
+            theme: AppTheme::MidnightSlate,
+            refresh_ms: 1000,
+            cycle_secs: 4,
+            alert_temp_c: 0,
             header_byte: 0x40,
             byte5: 0x00,
             byte8: 0x00,
@@ -239,7 +290,9 @@ pub fn probe_path() -> PathBuf {
 pub fn load_settings() -> DisplaySettings {
     let path = settings_path();
     if let Ok(text) = fs::read_to_string(&path) {
-        if let Ok(cfg) = serde_json::from_str::<DisplaySettings>(&text) {
+        if let Ok(mut cfg) = serde_json::from_str::<DisplaySettings>(&text) {
+            cfg.refresh_ms = cfg.refresh_ms.clamp(500, 2000);
+            cfg.cycle_secs = cfg.cycle_secs.clamp(2, 10);
             return cfg;
         }
     }

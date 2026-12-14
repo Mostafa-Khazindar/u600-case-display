@@ -6,26 +6,33 @@ An unofficial, open-source, ultra-lightweight Windows telemetry controller writt
 
 ---
 
-## Features
+## What's New in v2.1.0
 
-- **Tiny footprint:** Standalone ~250 KB native Windows binary (`no .NET / Electron runtime`), ~30 MB working set (mostly NVIDIA driver DLLs) and near-zero CPU usage.
-- **Live Display Mirror:** Smoked-glass preview matching the physical 3 display zones (**Top 2-digit**, **Bottom-Left 4-digit**, **Bottom-Right 2-digit**).
-- **Rich Sensor Sources:**
-  - **Intel CPU** package temp, core clock (MHz), and package power (W) via signed **PawnIO** (`IntelMSR.bin`)
-  - **NVIDIA GPU** Core temp, GDDR6X/memory junction temp, Hot Spot temp, clock, memory clock, usage %, power (W), and VRAM used (GB) via **NVML** + **NVAPI**
-  - **System Memory** speed (MHz from SMBIOS Type 17), usage %, and used GB/MB
-  - **Network** live download/upload throughput (Mbps)
-  - **Auto-Cycle** modes (rotate temps, clocks, or usage every 4s) and **Custom numbers**
-- **System Tray + Single Instance:** Closing the window minimizes cleanly to the tray; includes one-click presets, °C/°F toggle, and an in-app **Run at Windows Startup** toggle.
-- **Conflict Guard:** Alerts you if the OEM app (`SOEYISMG.exe`) is running simultaneously and overwriting HID packets.
+- **4-Tab Native UI (`Dashboard`, `Display & Control`, `Themes & Lab`, `Guide & Limits`):** Clean cards with live utilization bars, smoked-glass display mirror, quick blank/resume, **Segment Test (`88 | 8888 | 88`)**, and built-in documentation.
+- **6 Live-Switchable UI Themes:** Midnight Slate, Pure OLED Black, Clean Daylight (Light), Cyber Neon, Emerald Terminal, and Sunset Amber — saved automatically with dark/light titlebar support.
+- **More Telemetry Sources:** Added **24h System Clock (`HHMM`)**, **System Uptime (Hours / Minutes)**, **GPU Max Temp**, **GPU VRAM %**, **RAM Free GB**, **Network Upload Mbps**, and **Auto-Cycle GPU (`Core / VRAM / Hot Spot`)**.
+- **Configurable Polling, Cycle Speed & Overheat Alert:** Choose 500ms / 1000ms / 2000ms refresh rate, 2–10s auto-cycle interval, and an optional overheat threshold (`75–95 °C`) that blinks the display if crossed.
+- **`settings.json` Hot-Reload & Tray Control:** Editing `settings.json` on disk reloads automatically without restarting; closing the window hides cleanly to the System Tray.
+
+---
+
+## Hardware & Software Limitations
+
+Please read these physical constraints before opening issues:
+
+1. **Fixed Case Glass Labels & LED Color:** The printed text on the case panel (`CPU TEMP`, `CPU SPEED`, `RPM`, `GPU TEMP`, `°C`) and its blue LED color are physically fixed on the PCB/glass. Software can change which metric renders in each digit group, **not** rename the labels, change colors, or draw images.
+2. **2-Digit Cap (`00–99`):** The top and bottom-right zones only have 2 digits. Because temperatures above `99` clamp to `99`, Celsius (`°C`) is strongly recommended over Fahrenheit (`°F`).
+3. **Intel CPU Temp / Clock / Power (`PawnIO`):** Reading Intel CPU MSRs requires [PawnIO](https://pawnio.eu/) installed (`C:\Program Files\PawnIO\PawnIOLib.dll`), `IntelMSR.bin` next to `u600-display.exe`, and Administrator privileges. Without them (or on AMD CPUs), CPU %, RAM Speed/Usage, Clock, Uptime, Network, and NVIDIA GPU sensors still work.
+4. **GPU Sensors (NVIDIA):** Core Temp, Clocks, Power, and VRAM GB use `nvml.dll`; Hot Spot and GDDR6X Memory Junction use `nvapi64.dll`. Non-GDDR6X cards (e.g. RTX 3060) do not expose a separate GDDR6X VRAM Junction sensor.
+5. **Avoid Dual-App Glitches:** Never run the OEM `SOEYISMG.exe` app at the same time — two HID writers will overwrite each other and make digits flicker. This app enforces a single instance and warns you if `SOEYISMG.exe` is running.
 
 ---
 
 ## Prerequisites (Windows)
 
-1. **Acer U600 / Soeyi Case USB Header** connected to an internal motherboard USB 2.0 header (`HID\VID_5131&PID_2007`).
-2. **Optional, for Intel CPU temp / clock / power:** install **[PawnIO](https://pawnio.eu/)** (`winget install namazso.PawnIO`), run the app as Administrator, and place the PawnIO `IntelMSR.bin` module next to `u600-display.exe` (it is not bundled here for licensing reasons; get it from the [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) releases). GPU, RAM, CPU %, and network telemetry work without it.
-3. Close/uninstall the stock OEM app (`SOEYISMG.exe`) so only one application writes to the HID display.
+1. Internal USB header connected to your case's **`HID\VID_5131&PID_2007`** digital display.
+2. *(Optional for Intel CPU Temp / Clock / Power)* Install **[PawnIO](https://pawnio.eu/)** (`winget install namazso.PawnIO`), place `IntelMSR.bin` from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) releases next to `u600-display.exe`, and run as Administrator.
+3. Uninstall or exit `SOEYISMG.exe`.
 
 ---
 
@@ -37,17 +44,17 @@ Requires the Rust MSVC toolchain (`x86_64-pc-windows-msvc`):
 cargo build --release
 ```
 
-The standalone executable will be generated at `target\release\u600-display.exe`.
+Output binary: `target\release\u600-display.exe`.
 
-### Command-line Flags
+### CLI Flags
 - `--minimized` — Starts hidden directly in the System Tray (used for Windows logon startup).
-- `--probe` — Runs a quick diagnostic hardware + HID check and writes `probe.txt` next to the executable.
+- `--probe` — Samples all sensors + HID device once and writes `probe.txt` next to the executable.
 
 ---
 
 ## USB HID Protocol (`VID 0x5131`, `PID 0x2007`)
 
-Sends a 65-byte HID output report (Report ID `0x00`):
+65-byte HID output report (Report ID `0x00`):
 
 | Byte Offset | Description |
 |---|---|
@@ -60,8 +67,6 @@ Sends a 65-byte HID output report (Report ID `0x00`):
 | `10` | Bottom-Right 2-Digit value (`uint8`, `0–99`) |
 | `11..12` | Clock echo (`uint16` LE) |
 | `17` | GPU power W (`uint8`) |
-
-> Note: Physical labels (`CPU TEMP`, `CPU SPEED`, `RPM`, `GPU TEMP`, `°C`) are backlit glass etchings controlled by power on the PCB; software controls only the numeric segments.
 
 ---
 
