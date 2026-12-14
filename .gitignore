@@ -7,3 +7,4 @@ probe.txt
 Cargo.lock
 assets/IntelMSR.bin
 IntelMSR.bin
+dist/
