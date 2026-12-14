@@ -709,6 +709,7 @@ pub struct SensorHub {
     nvapi: Option<NvApiReader>,
     prev_cpu_times: Option<(u64, u64, u64)>,
     prev_net: Option<(u64, u64, Instant)>,
+    last_gpu_retry: Instant,
     pub diagnostics: ProbeDiagnostics,
 }
 
@@ -764,6 +765,7 @@ impl SensorHub {
             nvapi,
             prev_cpu_times: Self::read_cpu_times(),
             prev_net: Self::read_net_octets().map(|(rx, tx)| (rx, tx, Instant::now())),
+            last_gpu_retry: Instant::now(),
             diagnostics: ProbeDiagnostics {
                 cpu_name,
                 gpu_name,
@@ -817,6 +819,20 @@ impl SensorHub {
     }
 
     pub fn sample(&mut self) -> SensorMetrics {
+        if self.nvml.is_none() && self.last_gpu_retry.elapsed().as_secs() >= 10 {
+            self.last_gpu_retry = Instant::now();
+            if let Ok(r) = NvmlReader::open() {
+                self.gpu_name = r.name.clone();
+                self.gpu_vram_total_gb = r.total_vram_gb;
+                self.nvml = Some(r);
+            }
+            if self.nvapi.is_none() {
+                if let Ok((r, _)) = NvApiReader::open() {
+                    self.nvapi = Some(r);
+                }
+            }
+        }
+
         let mut m = SensorMetrics {
             cpu_name: self.cpu_name.clone(),
             gpu_name: self.gpu_name.clone(),
