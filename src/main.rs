@@ -104,6 +104,9 @@ fn is_elevated() -> bool {
 
 /// Finds the running instance's (possibly hidden) main window and asks it to show itself.
 fn bring_existing_to_front(timeout_ms: u64) {
+    let show_marker = config::exe_dir().join(".show");
+    let _ = fs::write(&show_marker, b"1");
+
     let cls = wide("U600DisplayMainClass");
     let msg = get_bring_to_front_msg();
     let start = std::time::Instant::now();
@@ -133,10 +136,10 @@ fn main() {
     let start_minimized = args.iter().any(|a| a.eq_ignore_ascii_case("--minimized"));
 
     let mutex_name = wide(r"Global\U600Display_Rust_SingleInstance");
-    let mutex = unsafe { CreateMutexW(null(), 1, mutex_name.as_ptr()) };
+    let mut mutex = unsafe { CreateMutexW(null(), 1, mutex_name.as_ptr()) };
     let last_err = unsafe { GetLastError() };
     // ERROR_ACCESS_DENIED (5) means an elevated instance owns the mutex and we are a
-    // non-elevated launch (e.g. Desktop shortcut). Treat it exactly like "already running"
+    // non-elevated launch (e.g. Desktop or pinned taskbar shortcut). Treat it like "already running"
     // so two writers never fight over the case display.
     let already_running = last_err == ERROR_ALREADY_EXISTS || (mutex.is_null() && last_err == 5);
     if already_running {
@@ -147,18 +150,24 @@ fn main() {
         return;
     }
 
-    // Sensors (PawnIO CPU MSRs) need admin. A non-elevated launch must never run its own
-    // writer; instead start the pre-authorised elevated logon task and show its window.
+    // Sensors (PawnIO CPU MSRs) need admin. If an elevated scheduled task exists, prefer starting it
+    // and bringing its window forward; otherwise fall through so first-time users still get the GUI.
     if !is_elevated() {
         if !mutex.is_null() {
             unsafe { CloseHandle(mutex); }
+            mutex = std::ptr::null_mut();
         }
-        let _ = std::process::Command::new("schtasks.exe")
+        let task_ok = std::process::Command::new("schtasks.exe")
             .args(["/Run", "/TN", "U600Display"])
             .creation_flags(0x0800_0000)
-            .status();
-        bring_existing_to_front(8000);
-        return;
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if task_ok {
+            bring_existing_to_front(8000);
+            return;
+        }
+        mutex = unsafe { CreateMutexW(null(), 1, mutex_name.as_ptr()) };
     }
 
     let settings = load_settings();

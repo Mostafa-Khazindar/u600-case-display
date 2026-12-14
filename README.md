@@ -6,6 +6,11 @@ An unofficial, open-source, ultra-lightweight Windows telemetry controller writt
 
 ---
 
+## What's New in v2.1.1
+
+- **Single-Click Tray & Taskbar Fix:** Single left-clicking the System Tray icon or launching from a pinned taskbar/Desktop shortcut now reliably brings the window straight to the front (including across UAC elevation) and safely falls back to launching directly if no startup task is configured.
+- **Friendly Documentation:** Clarifies interoperability alongside the official Acer / Soeyi software as an optional lightweight alternative.
+
 ## What's New in v2.1.0
 
 - **4-Tab Native UI (`Dashboard`, `Display & Control`, `Themes & Lab`, `Guide & Limits`):** Clean cards with live utilization bars, smoked-glass display mirror, quick blank/resume, **Segment Test (`88 | 8888 | 88`)**, and built-in documentation.
@@ -24,7 +29,7 @@ Please read these physical constraints before opening issues:
 2. **2-Digit Cap (`00–99`):** The top and bottom-right zones only have 2 digits. Because temperatures above `99` clamp to `99`, Celsius (`°C`) is strongly recommended over Fahrenheit (`°F`).
 3. **Intel CPU Temp / Clock / Power (`PawnIO`):** Reading Intel CPU MSRs requires [PawnIO](https://pawnio.eu/) installed (`C:\Program Files\PawnIO\PawnIOLib.dll`), `IntelMSR.bin` next to `u600-display.exe`, and Administrator privileges. Without them (or on AMD CPUs), CPU %, RAM Speed/Usage, Clock, Uptime, Network, and NVIDIA GPU sensors still work.
 4. **GPU Sensors (NVIDIA):** Core Temp, Clocks, Power, and VRAM GB use `nvml.dll`; Hot Spot and GDDR6X Memory Junction use `nvapi64.dll`. Non-GDDR6X cards (e.g. RTX 3060) do not expose a separate GDDR6X VRAM Junction sensor.
-5. **Avoid Dual-App Glitches:** Never run the OEM `SOEYISMG.exe` app at the same time — two HID writers will overwrite each other and make digits flicker. This app enforces a single instance and warns you if `SOEYISMG.exe` is running.
+5. **One Controller at a Time:** This app is an optional, lightweight open-source alternative to the official Acer / Soeyi display utility (`SOEYISMG.exe`). Because USB HID displays accept one active controller at a time, simply keep only one of the two open so updates stay smooth (this app alerts you if `SOEYISMG.exe` is also running).
 
 ---
 
@@ -32,7 +37,7 @@ Please read these physical constraints before opening issues:
 
 1. Internal USB header connected to your case's **`HID\VID_5131&PID_2007`** digital display.
 2. *(Optional for Intel CPU Temp / Clock / Power)* Install **[PawnIO](https://pawnio.eu/)** (`winget install namazso.PawnIO`), place `IntelMSR.bin` from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) releases next to `u600-display.exe`, and run as Administrator.
-3. Uninstall or exit `SOEYISMG.exe`.
+3. If using the official display software (`SOEYISMG.exe`), close it when running this controller so only one program drives the HID screen at a time.
 
 ---
 

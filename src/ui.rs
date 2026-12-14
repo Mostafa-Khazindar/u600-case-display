@@ -27,19 +27,20 @@ use windows_sys::Win32::UI::Shell::{
     NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
-    DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos, GetMessageW, GetWindowLongPtrW,
-    GetWindowTextW, LoadCursorW, LoadIconW, PostQuitMessage, RegisterClassExW,
-    RegisterWindowMessageW, SendMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowTextW,
-    ShowWindow, TrackPopupMenu, TranslateMessage, BS_OWNERDRAW, CBN_SELCHANGE, CBS_DROPDOWNLIST,
-    CBS_HASSTRINGS, CBS_OWNERDRAWFIXED, CB_ADDSTRING, CB_GETCURSEL, CB_SETCURSEL, CS_HREDRAW,
-    CS_VREDRAW, CW_USEDEFAULT, ES_CENTER, ES_NUMBER, ES_UPPERCASE, GWLP_USERDATA, HICON, HMENU,
-    IDC_ARROW, IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, SW_HIDE, SW_RESTORE, SW_SHOW,
-    TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_APP, WM_CLOSE, WM_COMMAND, WM_CREATE, WM_CTLCOLOREDIT,
-    WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DRAWITEM, WM_ERASEBKGND,
-    WM_LBUTTONDBLCLK, WM_MEASUREITEM, WM_PAINT, WM_RBUTTONUP, WM_SETFONT, WNDCLASSEXW, WS_BORDER,
-    WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP,
-    WS_VISIBLE, WS_VSCROLL,
+    AppendMenuW, BringWindowToTop, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
+    DestroyMenu, DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos, GetMessageW,
+    GetWindowLongPtrW, GetWindowTextW, IsIconic, LoadCursorW, LoadIconW, PostQuitMessage,
+    RegisterClassExW, RegisterWindowMessageW, SendMessageW, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TrackPopupMenu, TranslateMessage,
+    BS_OWNERDRAW, CBN_SELCHANGE, CBS_DROPDOWNLIST, CBS_HASSTRINGS, CBS_OWNERDRAWFIXED,
+    CB_ADDSTRING, CB_GETCURSEL, CB_SETCURSEL, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, ES_CENTER,
+    ES_NUMBER, ES_UPPERCASE, GWLP_USERDATA, HICON, HMENU, HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW,
+    IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SW_HIDE, SW_RESTORE, SW_SHOW, TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_APP, WM_CLOSE, WM_COMMAND,
+    WM_CREATE, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_DESTROY, WM_DRAWITEM,
+    WM_ERASEBKGND, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MEASUREITEM, WM_PAINT, WM_RBUTTONUP,
+    WM_SETFONT, WNDCLASSEXW, WS_BORDER, WS_CAPTION, WS_CHILD, WS_CLIPCHILDREN, WS_MINIMIZEBOX,
+    WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 const ODT_COMBOBOX_U32: u32 = 3;
@@ -587,8 +588,8 @@ unsafe fn draw_dashboard(hdc_win: HDC, state: &UiState, client: RECT) {
 
     // HEADER
     draw_line_text(mem_dc, "U600 Case Display Control", 20, 8, 360, 26, p.text, state.f_title, DT_LEFT);
-    draw_round_box(mem_dc, 286, 12, 46, 20, p.card_alt, p.accent, 10);
-    draw_line_text(mem_dc, "v2.1", 286, 12, 46, 20, p.accent, state.f_small, DT_CENTER);
+    draw_round_box(mem_dc, 286, 12, 54, 20, p.card_alt, p.accent, 10);
+    draw_line_text(mem_dc, "v2.1.1", 286, 12, 54, 20, p.accent, state.f_small, DT_CENTER);
     draw_line_text(
         mem_dc,
         "Native Rust · USB HID 5131:2007 · Multi-Theme Telemetry Controller",
@@ -605,7 +606,7 @@ unsafe fn draw_dashboard(hdc_win: HDC, state: &UiState, client: RECT) {
     let (pill_text, pill_col, pill_bg) = if snap.segment_test_active {
         ("SEGMENT TEST (88)", p.accent, p.card)
     } else if snap.conflict {
-        ("CONFLICT: Close SOEYISMG", p.warn, p.card)
+        ("Official App Also Active", p.warn, p.card)
     } else if snap.overheat_alert {
         ("OVERHEAT ALERT!", p.danger, p.card)
     } else if snap.device_connected && snap.write_ok {
@@ -973,8 +974,8 @@ unsafe fn draw_tab_guide(mem_dc: HDC, state: &UiState, snap: &crate::worker::Tel
         (
             470,
             118,
-            "4. AVOIDING GLITCHES & BACKGROUND TRAY USE",
-            "Never run the stock SOEYI / Acer app (SOEYISMG.exe) at the same time — two HID writers make the case digits flicker back and forth. This app runs a single instance and shows an amber warning if SOEYISMG is detected. Closing the window (X) hides it to the System Tray (~11 MB RAM); right-click the tray icon or click Quit App to exit completely.",
+            "4. USING WITH THE OFFICIAL UTILITY & SYSTEM TRAY",
+            "This open-source controller is an optional lightweight alternative to the official Acer / Soeyi display utility (SOEYISMG.exe). Because USB HID displays accept one active controller at a time, simply keep only one of the two open so updates stay smooth. Closing this window (X) hides it to the System Tray (~11 MB RAM); click the tray icon once to reopen anytime.",
             p.warn,
         ),
     ];
@@ -1258,7 +1259,7 @@ unsafe fn tray_add(hwnd: HWND, icon: HICON) {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_TRAYICON;
     nid.hIcon = icon;
-    let tip = "U600 Case Display Control (v2.1)";
+    let tip = "U600 Case Display Control (v2.1.1)";
     for (i, ch) in tip.encode_utf16().take(127).enumerate() {
         nid.szTip[i] = ch;
     }
@@ -1341,11 +1342,37 @@ unsafe fn load_app_icon() -> HICON {
     LoadIconW(null_mut(), IDI_APPLICATION)
 }
 
+unsafe fn show_and_focus(hwnd: HWND) {
+    ShowWindow(hwnd, SW_SHOW);
+    if IsIconic(hwnd) != 0 {
+        ShowWindow(hwnd, SW_RESTORE);
+    }
+    SetWindowPos(
+        hwnd,
+        HWND_TOPMOST,
+        0,
+        0,
+        0,
+        0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
+    );
+    SetWindowPos(
+        hwnd,
+        HWND_NOTOPMOST,
+        0,
+        0,
+        0,
+        0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
+    );
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    RedrawWindow(hwnd, null(), null_mut(), RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
+
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg != 0 && msg == get_bring_to_front_msg() {
-        ShowWindow(hwnd, SW_SHOW);
-        ShowWindow(hwnd, SW_RESTORE);
-        SetForegroundWindow(hwnd);
+        show_and_focus(hwnd);
         return 0;
     }
 
@@ -1691,9 +1718,7 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                             state.apply_preset(TwoDigitSource::AutoCycleTemps, FourDigitSource::AutoCycleClocks, TwoDigitSource::AutoCycleUsage);
                         }
                         IDM_OPEN => {
-                            ShowWindow(hwnd, SW_SHOW);
-                            ShowWindow(hwnd, SW_RESTORE);
-                            SetForegroundWindow(hwnd);
+                            show_and_focus(hwnd);
                         }
                         IDM_TOGGLE_DISPLAY => state.toggle_display_enabled(),
                         IDM_EXIT => {
@@ -1710,10 +1735,8 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             if !state_ptr.is_null() {
                 let state = &*state_ptr;
                 let event = (lparam & 0xFFFF) as u32;
-                if event == WM_LBUTTONDBLCLK {
-                    ShowWindow(hwnd, SW_SHOW);
-                    ShowWindow(hwnd, SW_RESTORE);
-                    SetForegroundWindow(hwnd);
+                if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK {
+                    show_and_focus(hwnd);
                 } else if event == WM_RBUTTONUP {
                     show_tray_menu(hwnd, state);
                 }

@@ -1,5 +1,7 @@
 target/
 target_v21/
+target_v211/
+.show
 **/*.rs.bk
 *.log
 settings.json

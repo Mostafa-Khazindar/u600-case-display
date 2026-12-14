@@ -1,6 +1,6 @@
 use crate::config::{
-    load_settings, save_settings, settings_path, status_path, DisplaySettings, FourDigitSource,
-    TwoDigitSource,
+    exe_dir, load_settings, save_settings, settings_path, status_path, DisplaySettings,
+    FourDigitSource, TwoDigitSource,
 };
 use crate::hid::{build_wire_packet, format_hex_prefix, HidDevice, TARGET_PID, TARGET_VID};
 use crate::sensors::{SensorHub, SensorMetrics};
@@ -378,7 +378,24 @@ fn run_worker_loop(ctrl: Arc<WorkerController>) {
         tick += 1;
 
         let wait_ms = cfg.refresh_ms.clamp(500, 2000) as u64;
-        let guard = ctrl.state.lock().unwrap();
-        let _ = ctrl.wake.wait_timeout(guard, Duration::from_millis(wait_ms)).unwrap();
+        let show_marker = exe_dir().join(".show");
+        let mut remaining = wait_ms;
+        while remaining > 0 && !ctrl.stop.load(Ordering::Relaxed) {
+            if show_marker.exists() {
+                let _ = fs::remove_file(&show_marker);
+                if hwnd != 0 {
+                    unsafe {
+                        PostMessageW(hwnd as HWND, crate::ui::get_bring_to_front_msg(), 0, 0);
+                    }
+                }
+            }
+            let slice = remaining.min(200);
+            let guard = ctrl.state.lock().unwrap();
+            let (_guard, res) = ctrl.wake.wait_timeout(guard, Duration::from_millis(slice)).unwrap();
+            if !res.timed_out() {
+                break;
+            }
+            remaining = remaining.saturating_sub(slice);
+        }
     }
 }
